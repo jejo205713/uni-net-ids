@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Incident Response // UniNetGuard-IDS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  :root {
+    --bg:        #ffffff;
+    --bg1:       #f8f9fa;
+    --bg2:       #e9ecef;
+    --bg3:       #dee2e6;
+    --border:    #dee2e6;
+    --border2:   #ced4da;
+    --text:      #1a1a1a;
+    --text2:     #495057;
+    --text3:     #6c757d;
+    --accent:    #4a5568;
+    --dim:       #adb5bd;
+
+    --c-normal:   #495997;
+    --c-medium:   #b8860b;
+    --c-high:     #c05621;
+    --c-critical: #c53030;
+
+    --c-normal-bg:   rgba(73,89,151,0.08);
+    --c-medium-bg:   rgba(184,134,11,0.10);
+    --c-high-bg:     rgba(192,86,33,0.10);
+    --c-critical-bg: rgba(197,48,48,0.12);
+
+    --font-ui:   'Outfit', system-ui, sans-serif;
+    --font-data:  'JetBrains Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 64px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg1);
+    flex-shrink: 0;
+    gap: 16px;
+  }
+
+  #header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+
+  #logo {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--text);
+  }
+  #logo span { color: var(--text3); font-weight: 400; }
+
+  nav {
+    display: flex;
+    gap: 12px;
+  }
+  nav a {
+    font-size: 13px;
+    color: var(--text2);
+    text-decoration: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+  nav a:hover {
+    background: var(--bg2);
+  }
+  nav a.active {
+    background: var(--bg2);
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* ── MAIN CONTENT ── */
+  #main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .page-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .page-subtitle {
+    font-size: 14px;
+    color: var(--text3);
+    margin-bottom: 24px;
+  }
+
+  /* ── STATS CARDS ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .stat-card-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+
+  .stat-card-value {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-data);
+  }
+
+  .stat-card-value.critical { color: var(--c-critical); }
+  .stat-card-value.high { color: var(--c-high); }
+  .stat-card-value.medium { color: var(--c-medium); }
+
+  /* ── INCIDENT TABLE ── */
+  .table-container {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-title {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text2);
+  }
+
+  .table-count {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: var(--font-data);
+  }
+
+  #incident-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  #incident-table th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  #incident-table td {
+    padding: 14px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  #incident-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  #incident-table tr:hover td {
+    background: var(--bg2);
+  }
+
+  .td-time {
+    font-family: var(--font-data);
+    font-size: 12px;
+    color: var(--text3);
+    white-space: nowrap;
+  }
+
+  .td-type {
+    font-weight: 600;
+  }
+
+  .td-type.ddos { color: var(--c-critical); }
+  .td-type.portscan { color: var(--c-medium); }
+  .td-type.unauth { color: var(--c-high); }
+
+  .td-severity {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .td-severity.critical {
+    background: var(--c-critical-bg);
+    color: var(--c-critical);
+    border: 1px solid var(--c-critical);
+  }
+  .td-severity.high {
+    background: var(--c-high-bg);
+    color: var(--c-high);
+    border: 1px solid var(--c-high);
+  }
+  .td-severity.medium {
+    background: var(--c-medium-bg);
+    color: var(--c-medium);
+    border: 1px solid var(--c-medium);
+  }
+
+  .td-ips {
+    font-family: var(--font-data);
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .td-action {
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .td-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+  }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+
+  .empty-state-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+
+  .empty-state-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text2);
+  }
+
+  .empty-state-text {
+    font-size: 13px;
+  }
+
+  /* ── FOOTER ── */
+  #footer {
+    height: 48px;
+    background: var(--bg1);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 24px;
+  }
+  .ft-item {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    font-family: var(--font-data);
+  }
+  .ft-item span { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="header-left">
+    <div id="logo">UNINETGUARD<span>-IDS</span></div>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/incidents" class="active">Incidents</a>
+    </nav>
+  </div>
+</div>
+
+<div id="main">
+  <h1 class="page-title">Incident Response Log</h1>
+  <p class="page-subtitle">Actions taken by the IDS in response to detected threats</p>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-card-label">Total Incidents</div>
+      <div class="stat-card-value" id="total-count">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">DDoS Responses</div>
+      <div class="stat-card-value critical" id="ddos-count">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">PortScan Blocked</div>
+      <div class="stat-card-value medium" id="portscan-count">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">Unauthorized Blocked</div>
+      <div class="stat-card-value high" id="unauth-count">0</div>
+    </div>
+  </div>
+
+  <div class="table-container">
+    <div class="table-header">
+      <span class="table-title">Response Actions</span>
+      <span class="table-count" id="table-count">0 incidents</span>
+    </div>
+    <div id="table-content">
+      <div class="empty-state">
+        <div class="empty-state-icon">&#9888;</div>
+        <div class="empty-state-title">No Incidents Yet</div>
+        <div class="empty-state-text">Incidents will appear here when threats are detected</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="footer">
+  <div class="ft-item">SYSTEM: <span>AURA-IDS v1.0</span></div>
+  <div class="ft-item">MODEL: <span>RANDOM FOREST</span></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const TYPE_LABELS = {
+  'DDoS': 'DDoS',
+  'PortScan': 'Port Scan',
+  'UnauthorizedAccess': 'Unauthorized Access'
+};
+
+const TYPE_CLASSES = {
+  'DDoS': 'ddos',
+  'PortScan': 'portscan',
+  'UnauthorizedAccess': 'unauth'
+};
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function renderTable(incidents) {
+  const container = $('table-content');
+
+  if (!incidents || incidents.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">&#9888;</div>
+        <div class="empty-state-title">No Incidents Yet</div>
+        <div class="empty-state-text">Incidents will appear here when threats are detected</div>
+      </div>
+    `;
+    return;
+  }
+
+  let html = `
+    <table id="incident-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Severity</th>
+          <th>Source</th>
+          <th>Destination</th>
+          <th>Action Taken</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  incidents.forEach(inc => {
+    const typeClass = TYPE_CLASSES[inc.type] || '';
+    html += `
+      <tr>
+        <td class="td-time">${formatTime(inc.timestamp)}</td>
+        <td class="td-time">${formatDate(inc.timestamp)}</td>
+        <td class="td-type ${typeClass}">${TYPE_LABELS[inc.type] || inc.type}</td>
+        <td><span class="td-severity ${inc.severity}">${inc.severity}</span></td>
+        <td class="td-ips">${inc.src_ip}:${inc.src_port}</td>
+        <td class="td-ips">${inc.dst_ip}:${inc.dst_port}</td>
+        <td class="td-action">${inc.action}</td>
+        <td class="td-status">
+          <span class="status-dot"></span>
+          ${inc.status}
+        </td>
+      </tr>
+    `;
+  });
+
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function updateStats(incidents) {
+  const total = incidents ? incidents.length : 0;
+  const ddos = incidents ? incidents.filter(i => i.type === 'DDoS').length : 0;
+  const portscan = incidents ? incidents.filter(i => i.type === 'PortScan').length : 0;
+  const unauth = incidents ? incidents.filter(i => i.type === 'UnauthorizedAccess').length : 0;
+
+  $('total-count').textContent = total;
+  $('ddos-count').textContent = ddos;
+  $('portscan-count').textContent = portscan;
+  $('unauth-count').textContent = unauth;
+  $('table-count').textContent = `${total} incident${total !== 1 ? 's' : ''}`;
+}
+
+// Initial load
+async function loadIncidents() {
+  try {
+    const response = await fetch('/api/incidents');
+    const incidents = await response.json();
+    updateStats(incidents);
+    renderTable(incidents);
+  } catch (err) {
+    console.error('Failed to load incidents:', err);
+  }
+}
+
+// Real-time updates via Socket.IO
+const socket = io({
+  transports: ['websocket', 'polling'],
+  reconnectionDelay: 1000,
+});
+
+socket.on('connect', () => {
+  console.log('Connected to incident stream');
+});
+
+socket.on('packet_event', (evt) => {
+  // Reload incidents when new events come in
+  loadIncidents();
+});
+
+socket.on('stats_snapshot', () => {
+  loadIncidents();
+});
+
+// Load initial data
+loadIncidents();
+</script>
+</body>
+</html>

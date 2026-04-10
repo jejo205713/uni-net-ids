@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UniNetGuard-IDS // Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  :root {
+    --bg:        #ffffff;
+    --bg1:       #f8f9fa;
+    --bg2:       #e9ecef;
+    --bg3:       #dee2e6;
+    --border:    #dee2e6;
+    --border2:   #ced4da;
+    --text:      #1a1a1a;
+    --text2:     #495057;
+    --text3:     #6c757d;
+    --accent:    #4a5568;
+    --dim:       #adb5bd;
+
+    --c-normal:   #495997;
+    --c-medium:   #b8860b;
+    --c-high:     #c05621;
+    --c-critical: #c53030;
+
+    --c-normal-bg:   rgba(73,89,151,0.08);
+    --c-medium-bg:   rgba(184,134,11,0.10);
+    --c-high-bg:     rgba(192,86,33,0.10);
+    --c-critical-bg: rgba(197,48,48,0.12);
+
+    --font-ui:   'Outfit', system-ui, sans-serif;
+    --font-data:  'JetBrains Mono', monospace;
+    --row-h: 36px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.5;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Scanline overlay removed for light theme */
+
+  /* Monospace for all data / code elements */
+  .mono {
+    font-family: var(--font-data);
+  }
+
+  /* ── LAYOUT ── */
+  #shell {
+    display: grid;
+    grid-template-rows: 52px 1fr 28px;
+    grid-template-columns: 1fr;
+    height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg1);
+    flex-shrink: 0;
+    gap: 16px;
+  }
+
+  #header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+
+  #logo {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--text);
+  }
+  #logo span { color: var(--text3); font-weight: 400; }
+
+  #status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+  #status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  #status-dot.live {
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34,197,94,0.8);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+  }
+
+  /* ── IDS TOGGLE BUTTON ── */
+  #ids-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-family: var(--font-ui);
+    padding: 5px 14px 5px 10px;
+    border-radius: 20px;
+    border: 1.5px solid;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+    outline: none;
+    user-select: none;
+  }
+
+  /* Stopped state */
+  #ids-toggle-btn[data-state="stopped"] {
+    background: rgba(197,48,48,0.08);
+    border-color: #c53030;
+    color: #c53030;
+  }
+  #ids-toggle-btn[data-state="stopped"]:hover {
+    background: rgba(197,48,48,0.16);
+    box-shadow: 0 0 10px rgba(197,48,48,0.25);
+  }
+  #ids-toggle-btn[data-state="stopped"] #ids-btn-icon::before {
+    content: '\25B6';  /* play triangle */
+  }
+
+  /* Running state */
+  #ids-toggle-btn[data-state="running"] {
+    background: rgba(34,197,94,0.08);
+    border-color: #22c55e;
+    color: #16a34a;
+  }
+  #ids-toggle-btn[data-state="running"]:hover {
+    background: rgba(197,48,48,0.10);
+    border-color: #c53030;
+    color: #c53030;
+    box-shadow: 0 0 10px rgba(197,48,48,0.20);
+  }
+  #ids-toggle-btn[data-state="running"] #ids-btn-icon::before {
+    content: '\25A0';  /* stop square */
+  }
+
+  #ids-btn-icon {
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  #header-right {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-shrink: 0;
+  }
+  .hdr-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+  .hdr-stat-label {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .hdr-stat-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    transition: color 0.2s;
+  }
+  .hdr-stat-val.alert { color: var(--c-critical); }
+
+  #sys-time {
+    font-size: 13px;
+    color: var(--text3);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── MAIN BODY ── */
+  #body {
+    display: grid;
+    grid-template-columns: 250px 1fr 300px;
+    grid-template-rows: 1fr;
+    overflow: hidden;
+  }
+
+  /* ── LEFT SIDEBAR ── */
+  #panel-left {
+    border-right: 1px solid var(--border);
+    background: var(--bg1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-section {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+  .panel-section:last-child { border-bottom: none; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+
+  /* PPS line chart */
+  #chart-pps-wrap {
+    height: 120px;
+    position: relative;
+  }
+
+  /* Threat donut + counts */
+  #chart-threat-wrap {
+    height: 170px;
+    position: relative;
+  }
+  #chart-threat-wrap canvas { max-height: 150px; }
+
+  /* Threat bars */
+  #threat-bars {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .threat-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .thr-name {
+    width: 80px;
+    font-size: 12px;
+    color: var(--text2);
+    flex-shrink: 0;
+  }
+  .thr-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .thr-bar {
+    height: 100%;
+    width: 0%;
+    transition: width 0.4s ease;
+    border-radius: 3px;
+  }
+  .thr-count {
+    width: 40px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--text3);
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-data);
+  }
+  .bar-normal   { background: var(--c-normal); }
+  .bar-ddos     { background: var(--c-critical); }
+  .bar-portscan { background: var(--c-medium); }
+  .bar-unauth   { background: var(--c-high); }
+
+  /* ── CENTER: PACKET STREAM ── */
+  #panel-center {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  #stream-header {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg1);
+    flex-shrink: 0;
+  }
+  .stream-col {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-family: var(--font-ui);
+  }
+  .col-ts    { width: 90px; }
+  .col-src   { width: 180px; }
+  .col-dst   { width: 180px; }
+  .col-proto { width: 70px; }
+  .col-len   { width: 70px; }
+  .col-label { flex: 1; }
+  .col-conf  { width: 60px; text-align: right; }
+
+  #packet-stream {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dim) transparent;
+  }
+  #packet-stream::-webkit-scrollbar { width: 6px; }
+  #packet-stream::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+
+  .pkt-row {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    height: var(--row-h);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-data);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transform: translateY(-4px);
+    animation: row-enter 0.15s ease forwards;
+    transition: background 0.15s;
+    cursor: default;
+  }
+  .pkt-row:hover { background: var(--bg2); }
+
+  @keyframes row-enter {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .pkt-row.sev-none     { background: transparent; }
+  .pkt-row.sev-medium   { background: var(--c-medium-bg); }
+  .pkt-row.sev-high     { background: var(--c-high-bg); }
+  .pkt-row.sev-critical { background: var(--c-critical-bg); }
+
+  .pkt-ts    { width: 90px;  color: var(--text3); font-size: 12px; }
+  .pkt-src   { width: 180px; color: var(--text2); }
+  .pkt-dst   { width: 180px; color: var(--text2); }
+  .pkt-proto { width: 70px;  color: var(--text3); font-size: 12px; }
+  .pkt-len   { width: 70px;  color: var(--text3); }
+  .pkt-label { flex: 1; }
+  .pkt-conf  { width: 60px; text-align: right; color: var(--text3); font-size: 12px; }
+
+  .label-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-radius: 4px;
+    font-family: var(--font-ui);
+  }
+  .badge-normal   { color: var(--accent);     border: 1px solid var(--c-normal); }
+  .badge-ddos     { color: var(--c-critical); border: 1px solid var(--c-critical); }
+  .badge-portscan { color: var(--c-medium);   border: 1px solid var(--c-medium); }
+  .badge-unauth   { color: var(--c-high);     border: 1px solid var(--c-high); }
+
+  /* ── RIGHT PANEL: ATTACK TIMELINE + LOG ── */
+  #panel-right {
+    border-left: 1px solid var(--border);
+    background: var(--bg1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #log-header span {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  #log-count {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text3);
+    font-family: var(--font-data);
+  }
+
+  /* Timeline chart section */
+  #timeline-section {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    flex-shrink: 0;
+  }
+  #chart-timeline-wrap {
+    height: 90px;
+    position: relative;
+  }
+
+  #attack-log {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dim) transparent;
+  }
+  #attack-log::-webkit-scrollbar { width: 6px; }
+  #attack-log::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+
+  .log-entry {
+    position: relative;
+    padding: 10px 14px 10px 18px;
+    border-bottom: 1px solid var(--border);
+    animation: row-enter 0.18s ease forwards;
+    opacity: 0;
+  }
+  .log-entry:hover { background: var(--bg2); }
+  .log-entry::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+  .log-entry.sev-critical::before { background: var(--c-critical); }
+  .log-entry.sev-high::before     { background: var(--c-high); }
+  .log-entry.sev-medium::before   { background: var(--c-medium); }
+
+  .log-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .log-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    font-family: var(--font-ui);
+  }
+  .log-ts {
+    font-size: 11px;
+    color: var(--text3);
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-data);
+  }
+  .log-detail {
+    font-size: 12px;
+    color: var(--text3);
+    line-height: 1.5;
+    font-family: var(--font-data);
+  }
+  .log-ips { color: var(--text2); }
+
+  /* ── ALERT FLASH ── */
+  #alert-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.08s;
+  }
+  #alert-overlay.flash-critical {
+    animation: flash-crit 0.5s ease forwards;
+  }
+  #alert-overlay.flash-high {
+    animation: flash-high 0.5s ease forwards;
+  }
+  #alert-overlay.flash-medium {
+    animation: flash-medium 0.5s ease forwards;
+  }
+  @keyframes flash-crit {
+    0%  { opacity: 0; box-shadow: inset 0 0 100px rgba(192,32,32,0.4); }
+    20% { opacity: 1; }
+    100%{ opacity: 0; }
+  }
+  @keyframes flash-high {
+    0%  { opacity: 0; box-shadow: inset 0 0 80px rgba(192,96,32,0.3); }
+    20% { opacity: 1; }
+    100%{ opacity: 0; }
+  }
+  @keyframes flash-medium {
+    0%  { opacity: 0; box-shadow: inset 0 0 60px rgba(200,160,32,0.2); }
+    20% { opacity: 0.7; }
+    100%{ opacity: 0; }
+  }
+
+  /* ── EMPTY STATE ── */
+  #stream-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 10px;
+    color: var(--text3);
+  }
+  #stream-empty .em-title {
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  #stream-empty .em-sub {
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  /* ── FOOTER ── */
+  #footer {
+    height: 36px;
+    background: var(--bg1);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 24px;
+  }
+  .ft-item {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    font-family: var(--font-data);
+  }
+  .ft-item span { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<div id="alert-overlay"></div>
+
+<div id="shell">
+  <!-- ── HEADER ── -->
+  <header id="header">
+    <div id="header-left">
+      <div id="logo">UNINETGUARD<span>-IDS</span></div>
+      <!-- ── IDS START / STOP BUTTON ── -->
+      <button id="ids-toggle-btn" onclick="toggleIds()" title="Start or stop IDS packet capture and analysis">
+        <span id="ids-btn-icon"></span>
+        <span id="ids-btn-label">START IDS</span>
+      </button>
+      <div id="status-pill">
+        <div id="status-dot"></div>
+        <span id="status-label">STOPPED</span>
+      </div>
+      <nav style="display:flex;gap:16px;">
+        <a href="/" style="font-size:13px;color:var(--text);text-decoration:none;padding:4px 12px;border-radius:4px;background:var(--bg2);">Dashboard</a>
+        <a href="/incidents" style="font-size:13px;color:var(--text2);text-decoration:none;padding:4px 12px;border-radius:4px;">Incidents</a>
+      </nav>
+    </div>
+    <div id="header-right">
+      <div class="hdr-stat">
+        <div class="hdr-stat-label">Packets</div>
+        <div class="hdr-stat-val mono" id="hdr-total">0</div>
+      </div>
+      <div class="hdr-stat">
+        <div class="hdr-stat-label">PPS</div>
+        <div class="hdr-stat-val mono" id="hdr-pps">0</div>
+      </div>
+      <div class="hdr-stat">
+        <div class="hdr-stat-label">Threats</div>
+        <div class="hdr-stat-val mono" id="hdr-threats">0</div>
+      </div>
+      <div id="sys-time" class="mono">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- ── BODY ── -->
+  <div id="body">
+
+    <!-- LEFT: Stats + Charts -->
+    <aside id="panel-left">
+
+      <div class="panel-section">
+        <div class="section-label">Packets / Second</div>
+        <div id="chart-pps-wrap">
+          <canvas id="chart-pps"></canvas>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">Threat Distribution</div>
+        <div id="chart-threat-wrap">
+          <canvas id="chart-threat"></canvas>
+        </div>
+        <div id="threat-bars">
+          <div class="threat-row">
+            <div class="thr-name">Normal</div>
+            <div class="thr-bar-wrap"><div class="thr-bar bar-normal" id="bar-normal"></div></div>
+            <div class="thr-count" id="cnt-normal">0</div>
+          </div>
+          <div class="threat-row">
+            <div class="thr-name">DDoS</div>
+            <div class="thr-bar-wrap"><div class="thr-bar bar-ddos" id="bar-ddos"></div></div>
+            <div class="thr-count" id="cnt-ddos">0</div>
+          </div>
+          <div class="threat-row">
+            <div class="thr-name">PortScan</div>
+            <div class="thr-bar-wrap"><div class="thr-bar bar-portscan" id="bar-portscan"></div></div>
+            <div class="thr-count" id="cnt-portscan">0</div>
+          </div>
+          <div class="threat-row">
+            <div class="thr-name">UnauthAccess</div>
+            <div class="thr-bar-wrap"><div class="thr-bar bar-unauth" id="bar-unauth"></div></div>
+            <div class="thr-count" id="cnt-unauth">0</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER: Packet Stream -->
+    <main id="panel-center">
+      <div id="stream-header">
+        <div class="stream-col col-ts">Time</div>
+        <div class="stream-col col-src">SRC IP : PORT</div>
+        <div class="stream-col col-dst">DST IP : PORT</div>
+        <div class="stream-col col-proto">Proto</div>
+        <div class="stream-col col-len">Len</div>
+        <div class="stream-col col-label">Classification</div>
+        <div class="stream-col col-conf">Conf</div>
+      </div>
+      <div id="packet-stream">
+        <div id="stream-empty">
+          <div class="em-title">Awaiting Packets</div>
+          <div class="em-sub">Socket.IO connecting...</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT: Timeline + Attack Log -->
+    <aside id="panel-right">
+      <div id="log-header">
+        <span>Threat Log</span>
+        <span id="log-count" class="mono">0</span>
+      </div>
+
+      <div id="timeline-section">
+        <div class="section-label" style="margin-bottom:8px;">Attack Timeline</div>
+        <div id="chart-timeline-wrap">
+          <canvas id="chart-timeline"></canvas>
+        </div>
+      </div>
+
+      <div id="attack-log"></div>
+    </aside>
+
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div id="footer">
+    <div class="ft-item">SYSTEM: <span>AURA-IDS v1.0</span></div>
+    <div class="ft-item">IFACE: <span id="ft-iface">—</span></div>
+    <div class="ft-item">MODEL: <span>RANDOM FOREST</span></div>
+    <div class="ft-item" id="ft-conn">SOCKET: <span>DISCONNECTED</span></div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────
+const state = {
+  total:      0,
+  threats:    0,
+  pps:        0,
+  labelCounts: { Normal: 0, DDoS: 0, PortScan: 0, UnauthorizedAccess: 0 },
+  logEntries:  0,
+  ppsHistory: new Array(30).fill(0),
+  // Timeline: bucket attacks per second (last 30 seconds)
+  timelineData: new Array(30).fill(0),
+  timelineLabels: new Array(30).fill(''),
+  logTimestamps: new Array(30).fill(0),
+};
+
+const MAX_STREAM_ROWS   = 150;
+const MAX_LOG_ENTRIES   = 100;
+const PROTO_NAMES       = { 1: 'ICMP', 6: 'TCP', 17: 'UDP' };
+const LABEL_ORDER       = ['Normal', 'DDoS', 'PortScan', 'UnauthorizedAccess'];
+const LABEL_IDS         = { Normal: 'normal', DDoS: 'ddos', PortScan: 'portscan', UnauthorizedAccess: 'unauth' };
+const LABEL_BADGE_CLASS = { Normal: 'normal', DDoS: 'ddos', PortScan: 'portscan', UnauthorizedAccess: 'unauth' };
+
+// ─────────────────────────────────────────────────────────
+// DOM HELPERS
+// ─────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+// ─────────────────────────────────────────────────────────
+// CHART.JS SETUP  (disable built-in animation for real-time)
+// ─────────────────────────────────────────────────────────
+Chart.defaults.animation = false;
+Chart.defaults.color     = '#6c757d';
+Chart.defaults.borderColor = '#dee2e6';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size   = 11;
+
+// ── PPS Line Chart ──
+const ctxPps = $('chart-pps').getContext('2d');
+const ppsGradient = ctxPps.createLinearGradient(0, 0, 0, 120);
+ppsGradient.addColorStop(0, 'rgba(73,89,151,0.35)');
+ppsGradient.addColorStop(1, 'rgba(73,89,151,0)');
+
+const ppsChart = new Chart(ctxPps, {
+  type: 'line',
+  data: {
+    labels: new Array(30).fill(''),
+    datasets: [{
+      label: 'PPS',
+      data: new Array(30).fill(0),
+      borderColor: '#495997',
+      backgroundColor: ppsGradient,
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      fill: true,
+      tension: 0.4,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#ffffff',
+        borderColor: '#dee2e6',
+        borderWidth: 1,
+        titleColor: '#495057',
+        bodyColor: '#1a1a1a',
+        callbacks: { label: ctx => ` ${ctx.parsed.y} pps` }
+      }
+    },
+    scales: {
+      x: { display: false, grid: { display: false } },
+      y: {
+        display: true,
+        min: 0,
+        grid: { color: '#e9ecef' },
+        border: { dash: [2, 2] },
+        ticks: { maxTicksLimit: 4, color: '#6c757d' }
+      }
+    }
+  }
+});
+
+// ── Threat Donut Chart ──
+const ctxThreat = $('chart-threat').getContext('2d');
+const threatChart = new Chart(ctxThreat, {
+  type: 'doughnut',
+  data: {
+    labels: LABEL_ORDER,
+    datasets: [{
+      data: [1, 0, 0, 0],
+      backgroundColor: [
+        'rgba(73,89,151,0.8)',
+        'rgba(197,48,48,0.8)',
+        'rgba(184,134,11,0.8)',
+        'rgba(192,86,33,0.8)',
+      ],
+      borderColor: ['#495997','#c53030','#b8860b','#c05621'],
+      borderWidth: 2,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#ffffff',
+        borderColor: '#dee2e6',
+        borderWidth: 1,
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` }
+      }
+    }
+  }
+});
+
+// ── Attack Timeline Bar Chart ──
+const ctxTimeline = $('chart-timeline').getContext('2d');
+const timelineChart = new Chart(ctxTimeline, {
+  type: 'bar',
+  data: {
+    labels: new Array(30).fill(''),
+    datasets: [
+      {
+        label: 'DDoS',
+        data: new Array(30).fill(0),
+        backgroundColor: 'rgba(197,48,48,0.75)',
+        stack: 'attacks',
+        borderWidth: 0,
+      },
+      {
+        label: 'PortScan',
+        data: new Array(30).fill(0),
+        backgroundColor: 'rgba(184,134,11,0.75)',
+        stack: 'attacks',
+        borderWidth: 0,
+      },
+      {
+        label: 'UnauthAccess',
+        data: new Array(30).fill(0),
+        backgroundColor: 'rgba(192,86,33,0.75)',
+        stack: 'attacks',
+        borderWidth: 0,
+      },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        mode: 'index',
+        backgroundColor: '#ffffff',
+        borderColor: '#dee2e6',
+        borderWidth: 1,
+        callbacks: { title: items => `t=${items[0].label}s ago` }
+      }
+    },
+    scales: {
+      x: { display: false, stacked: true, grid: { display: false } },
+      y: { display: true, stacked: true, min: 0, grid: { color: '#e9ecef' }, border: { dash: [2,2] }, ticks: { maxTicksLimit: 3, color: '#6c757d' } }
+    }
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// CLOCK
+// ─────────────────────────────────────────────────────────
+setInterval(() => {
+  $('sys-time').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+}, 500);
+
+// ─────────────────────────────────────────────────────────
+// FORMAT HELPERS
+// ─────────────────────────────────────────────────────────
+function fmtTime(iso) {
+  return new Date(iso).toLocaleTimeString('en-GB', { hour12: false });
+}
+
+function fmtIP(ip, port) {
+  return port ? `${ip}:${port}` : ip;
+}
+
+function protoName(proto) {
+  return PROTO_NAMES[proto] || `0x${proto?.toString(16) ?? '?'}`;
+}
+
+// ─────────────────────────────────────────────────────────
+// UPDATE CHARTS
+// ─────────────────────────────────────────────────────────
+function updatePPSChart(pps) {
+  state.ppsHistory.push(pps);
+  if (state.ppsHistory.length > 30) state.ppsHistory.shift();
+  ppsChart.data.datasets[0].data = [...state.ppsHistory];
+  ppsChart.update('none');
+}
+
+function updateThreatChart() {
+  const counts = LABEL_ORDER.map(l => state.labelCounts[l] || 0);
+  threatChart.data.datasets[0].data = counts;
+  threatChart.update('none');
+
+  const total = Math.max(state.total, 1);
+  LABEL_ORDER.forEach(lbl => {
+    const id  = LABEL_IDS[lbl];
+    const cnt = state.labelCounts[lbl] || 0;
+    const pct = (cnt / total * 100).toFixed(1);
+    $('bar-' + id).style.width = pct + '%';
+    $('cnt-' + id).textContent = cnt > 999 ? (cnt / 1000).toFixed(1) + 'k' : cnt;
+  });
+}
+
+function updateTimelineChart() {
+  timelineChart.data.datasets[0].data = [...state.timelineData];
+  timelineChart.update('none');
+}
+
+function updateStatsBar(pps, total, threats) {
+  $('hdr-total').textContent   = total > 999999 ? (total/1000000).toFixed(1)+'M' : total;
+  $('hdr-pps').textContent     = pps;
+  $('hdr-threats').textContent = threats;
+  $('hdr-threats').classList.toggle('alert', threats > 0);
+}
+
+// ─────────────────────────────────────────────────────────
+// ALERT FLASH
+// ─────────────────────────────────────────────────────────
+function triggerFlash(severity) {
+  const overlay = $('alert-overlay');
+  overlay.className = '';
+  void overlay.offsetWidth; // force reflow
+  overlay.classList.add('flash-' + severity);
+}
+
+// ─────────────────────────────────────────────────────────
+// ADD PACKET ROW
+// ─────────────────────────────────────────────────────────
+function addPacketRow(evt) {
+  const empty = $('stream-empty');
+  if (empty.parentNode) empty.remove();
+
+  const lc = LABEL_BADGE_CLASS[evt.label] || 'normal';
+  const row = document.createElement('div');
+  row.className = `pkt-row sev-${evt.severity}`;
+  row.innerHTML = `
+    <div class="pkt-ts">${fmtTime(evt.timestamp)}</div>
+    <div class="pkt-src">${fmtIP(evt.src_ip, evt.src_port)}</div>
+    <div class="pkt-dst">${fmtIP(evt.dst_ip, evt.dst_port)}</div>
+    <div class="pkt-proto">${protoName(evt.protocol)}</div>
+    <div class="pkt-len">${evt.packet_length}</div>
+    <div class="pkt-label"><span class="label-badge badge-${lc}">${evt.label}</span></div>
+    <div class="pkt-conf">${(evt.confidence * 100).toFixed(0)}%</div>
+  `;
+
+  $('packet-stream').insertBefore(row, $('packet-stream').firstChild);
+
+  const rows = $('packet-stream').querySelectorAll('.pkt-row');
+  if (rows.length > MAX_STREAM_ROWS) rows[rows.length - 1].remove();
+}
+
+// ─────────────────────────────────────────────────────────
+// ADD ATTACK LOG ENTRY
+// ─────────────────────────────────────────────────────────
+function addLogEntry(evt) {
+  const lc = LABEL_BADGE_CLASS[evt.label] || 'normal';
+  const entry = document.createElement('div');
+  entry.className = `log-entry sev-${evt.severity}`;
+  entry.innerHTML = `
+    <div class="log-top">
+      <div class="log-label" style="color: var(--c-${evt.severity === 'critical' ? 'critical' : evt.severity === 'high' ? 'high' : 'medium'})">${evt.label}</div>
+      <div class="log-ts">${fmtTime(evt.timestamp)}</div>
+    </div>
+    <div class="log-detail">
+      <div class="log-ips">${evt.src_ip} → ${evt.dst_ip}</div>
+      <div>port ${evt.dst_port} &nbsp;·&nbsp; ${(evt.confidence*100).toFixed(0)}%</div>
+    </div>
+  `;
+
+  $('attack-log').insertBefore(entry, $('attack-log').firstChild);
+  state.logEntries++;
+  $('log-count').textContent = state.logEntries;
+
+  const entries = $('attack-log').querySelectorAll('.log-entry');
+  if (entries.length > MAX_LOG_ENTRIES) entries[entries.length - 1].remove();
+}
+
+// ─────────────────────────────────────────────────────────
+// PROCESS INCOMING PACKET EVENT
+// ─────────────────────────────────────────────────────────
+function processPacketEvent(evt) {
+  // Update state
+  state.total++;
+  state.labelCounts[evt.label] = (state.labelCounts[evt.label] || 0) + 1;
+
+  // Update timeline bucketing (seconds ago)
+  const nowBucket = Math.floor(Date.now() / 1000) % 30;
+  if (state.logTimestamps[nowBucket] === 0) {
+    // Reset this bucket if it's a new second
+    state.logTimestamps[nowBucket] = Date.now();
+    state.timelineData[nowBucket] = 0;
+  }
+  if (evt.severity !== 'none') {
+    state.timelineData[nowBucket]++;
+  }
+
+  // Update threat count
+  if (evt.severity !== 'none') {
+    state.threats++;
+  }
+
+  // Update header stats
+  updateStatsBar(evt.pps, state.total, state.threats);
+
+  // Update charts
+  updatePPSChart(evt.pps);
+  updateThreatChart();
+  updateTimelineChart();
+
+  // Add row
+  addPacketRow(evt);
+
+  // Add to log if threat
+  if (evt.severity !== 'none') {
+    addLogEntry(evt);
+    triggerFlash(evt.severity);
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// RESTORE STATE FROM SNAPSHOT
+// ─────────────────────────────────────────────────────────
+function restoreFromSnapshot(data) {
+  if (data.total_packets)   state.total   = data.total_packets;
+  if (data.threat_count)    state.threats = data.threat_count;
+  if (data.label_counts)    state.labelCounts = { ...data.label_counts };
+  if (data.pps_history && Array.isArray(data.pps_history)) {
+    state.ppsHistory = [...data.pps_history];
+    // Pad to 30
+    while (state.ppsHistory.length < 30) state.ppsHistory.unshift(0);
+    if (state.ppsHistory.length > 30) state.ppsHistory = state.ppsHistory.slice(-30);
+  }
+
+  updateStatsBar(data.pps || 0, state.total, state.threats);
+  ppsChart.data.datasets[0].data = [...state.ppsHistory];
+  ppsChart.update('none');
+  updateThreatChart();
+
+  // Restore attack log
+  if (data.attack_log && data.attack_log.length) {
+    data.attack_log.slice().reverse().forEach(e => {
+      const lc = LABEL_BADGE_CLASS[e.label] || 'normal';
+      const entry = document.createElement('div');
+      entry.className = `log-entry sev-${e.severity}`;
+      entry.innerHTML = `
+        <div class="log-top">
+          <div class="log-label" style="color: var(--c-${e.severity === 'critical' ? 'critical' : e.severity === 'high' ? 'high' : 'medium'})">${e.label}</div>
+          <div class="log-ts">${fmtTime(e.timestamp)}</div>
+        </div>
+        <div class="log-detail">
+          <div class="log-ips">${e.src_ip} → ${e.dst_ip}</div>
+          <div>port ${e.dst_port} &nbsp;·&nbsp; ${(e.confidence*100).toFixed(0)}%</div>
+        </div>
+      `;
+      $('attack-log').appendChild(entry);
+    });
+    state.logEntries = data.attack_log.length;
+    $('log-count').textContent = state.logEntries;
+
+    const entries = $('attack-log').querySelectorAll('.log-entry');
+    if (entries.length > MAX_LOG_ENTRIES) {
+      for (let i = MAX_LOG_ENTRIES; i < entries.length; i++) entries[i].remove();
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// IDS START / STOP BUTTON
+// ─────────────────────────────────────────────────────────
+let idsRunning = false;  // Tracks actual pipeline state (updated from backend events)
+
+function setIdsButtonState(running) {
+  idsRunning = running;
+  const btn = $('ids-toggle-btn');
+  const dot = $('status-dot');
+  const label = $('status-label');
+
+  if (running) {
+    btn.dataset.state = 'running';
+    $('ids-btn-label').textContent = 'STOP IDS';
+    dot.classList.add('live');
+    label.textContent = 'LIVE';
+  } else {
+    btn.dataset.state = 'stopped';
+    $('ids-btn-label').textContent = 'START IDS';
+    dot.classList.remove('live');
+    label.textContent = 'STOPPED';
+  }
+}
+
+function toggleIds() {
+  if (idsRunning) {
+    socket.emit('stop_ids');
+  } else {
+    socket.emit('start_ids');
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// SOCKET.IO
+// ─────────────────────────────────────────────────────────
+const socket = io({
+  transports: ['websocket', 'polling'],
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
+});
+
+socket.on('connect', () => {
+  $('ft-conn').innerHTML = 'SOCKET: <span>CONNECTED</span>';
+  socket.emit('request_stats');
+  // Backend sends ids_status on connect to sync button state
+});
+
+socket.on('disconnect', () => {
+  $('status-dot').classList.remove('live');
+  $('status-label').textContent = 'OFFLINE';
+  $('ft-conn').innerHTML = 'SOCKET: <span>DISCONNECTED</span>';
+  // Keep button in last known state when disconnected
+});
+
+socket.on('connect_error', (err) => {
+  console.error('Socket.IO connect error:', err.message);
+});
+
+socket.on('packet_event', (evt) => {
+  processPacketEvent(evt);
+});
+
+socket.on('stats_snapshot', (data) => {
+  if (data) restoreFromSnapshot(data);
+});
+
+// ── ids_status: emitted on start/stop, broadcast to all clients ──
+socket.on('ids_status', (data) => {
+  setIdsButtonState(!!data.running);
+  if (data.running) {
+    console.log('[IDS] Pipeline started');
+  } else {
+    console.log('[IDS] Pipeline stopped');
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// INIT CHARTS
+// ─────────────────────────────────────────────────────────
+// Build timeline labels: "29s ago", "28s ago", ... "now"
+for (let i = 29; i >= 0; i--) {
+  state.timelineLabels[i] = i === 0 ? 'now' : `-${i}s`;
+}
+timelineChart.data.labels = [...state.timelineLabels];
+timelineChart.update('none');
+
+$('sys-time').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+</script>
+</body>
+</html>
