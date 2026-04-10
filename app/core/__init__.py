@@ -3,7 +3,7 @@ from flask import Flask
 from flask_socketio import SocketIO
 from flask_cors import CORS
 
-socketio = SocketIO(cors_allowed_origins="*", async_mode="threading", ping_timeout=30, ping_interval=10)
+socketio = SocketIO(cors_allowed_origins="*", ping_timeout=30, ping_interval=10)
 
 # __file__ is /project/app/core/__init__.py
 # project root is 2 levels up from app/core/

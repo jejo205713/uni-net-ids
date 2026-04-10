@@ -351,6 +351,10 @@ class PacketSniffer:
     def resolved_interface(self):
         return self._iface
 
+    def get_health_status(self):
+        """Return a dict for health reporting (delegates to module-level function)."""
+        return get_health_status()
+
     @property
     def packets_since_check(self):
         """Packets captured since last call to this property (for health checks)."""
