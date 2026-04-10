@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 """
 run.py — UniNetGuard-IDS (Aura) application entry point.
 Handles one-time model training if ml_core/model.pkl is absent.
-Run locally with: python3 run.py
+Run locally with: python run.py
 """
 
 import sys
