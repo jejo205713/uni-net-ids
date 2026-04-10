@@ -42,7 +42,44 @@ Browser Dashboard      [templates/index.html]  live charts + packet stream
 
 ## Quick Start
 
-### 1 — Clone and setup
+### Windows
+
+**1 — Install Npcap** (required for live packet capture):
+- Download from: https://npcap.com/#download
+- **Run the installer as Administrator**
+- **CHECK "WinPcap API-compatible Mode"** — this is critical for Scapy
+- **Reboot after installation**
+
+**2 — Run the setup script** (open PowerShell in the project folder):
+
+```powershell
+.\setup.ps1
+```
+
+This creates the `.venv`, installs all packages, generates training data, and trains the ML model.
+
+**3 — Activate and run:**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python run.py
+```
+
+> **Important:** Always use `python` — not `python3`. On Windows, `python3` resolves to a broken Windows Store stub that has no packages installed.
+
+Open **http://localhost:5050** in your browser.
+
+For full packet capture (recommended):
+
+```powershell
+.\setup.ps1 -WithAdmin
+```
+
+---
+
+### Linux / macOS
+
+**1 — Clone and setup:**
 
 ```bash
 git clone https://github.com/<your-user>/uni-net.git
@@ -54,11 +91,11 @@ chmod +x setup.sh
 `setup.sh` will:
 1. Create a `.venv` virtual environment
 2. Install all Python dependencies
-3. Generate 12,000 synthetic training samples (`ml_core/generate_data.py`)
-4. Train and save `ml_core/model.pkl` (Random Forest)
+3. Generate 12,000 synthetic training samples
+4. Train and save the ML model
 5. Attempt to grant `cap_net_raw` to the Python binary
 
-### 2 — Run
+**2 — Run:**
 
 ```bash
 source .venv/bin/activate
@@ -72,7 +109,7 @@ Open **http://localhost:5050** in your browser.
 > sudo python3 run.py
 > ```
 
-### 3 — Find your network interface
+**3 — Find your network interface:**
 
 ```bash
 ip link show          # Linux
@@ -261,6 +298,14 @@ templates/
 
 ### Retrain the model
 
+**Windows:**
+```powershell
+.\.venv\Scripts\Activate.ps1
+python ml_core\generate_data.py    # Regenerate dataset
+python ml_core\train.py             # Retrain (overwrites model.pkl)
+```
+
+**Linux / macOS:**
 ```bash
 source .venv/bin/activate
 python -m ml_core.generate_data    # Regenerate dataset
@@ -291,13 +336,14 @@ DEBUG=true python3 run.py
 
 | Symptom                              | Cause                               | Fix                                                         |
 |--------------------------------------|-------------------------------------|-------------------------------------------------------------|
+| `ModuleNotFoundError` on Windows     | Using `python3` instead of `python`  | Use `python run.py` — `python3` is a broken Windows Store stub |
 | `PermissionError: raw socket`        | Not running as root                 | `sudo setcap cap_net_raw,cap_net_admin=eip $(which python3)` or `sudo python3 run.py` |
 | Dashboard shows "OFFLINE"            | Socket.IO not connecting            | Check browser console; ensure server is running             |
-| Model not found                      | Model not trained                   | Run `./setup.sh` or `python -m ml_core.train`               |
-| No packets captured (even as root)   | Wrong interface                     | Run `ip link show` and set `SNIFF_INTERFACE=eth0`           |
+| Model not found                      | Model not trained                   | Run `setup.ps1` (Windows) or `./setup.sh` (Linux/macOS)     |
+| No packets captured (even as root)   | Wrong interface or Npcap not installed | Set `SNIFF_INTERFACE=wlan0` or install Npcap with WinPcap API mode |
 | Charts not updating                  | Socket.IO transport issue           | Try refreshing; check browser WebSocket console              |
 | `InconsistentVersionWarning`         | Model trained with older sklearn     | Retrain: `python -m ml_core.train`                          |
-| Port already in use                  | Another process using port 5050     | `fuser -k 5050/tcp` or `PORT=5051 python3 run.py`          |
+| Port already in use                  | Another process using port 5050     | `fuser -k 5050/tcp` (Linux) or `PORT=5051 python run.py`     |
 
 ---
 
