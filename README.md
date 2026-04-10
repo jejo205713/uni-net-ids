@@ -50,15 +50,22 @@ Browser Dashboard      [templates/index.html]  live charts + packet stream
 - **CHECK "WinPcap API-compatible Mode"** — this is critical for Scapy
 - **Reboot after installation**
 
-**2 — Run the setup script** (open PowerShell in the project folder):
+**2 — Enable script execution** (open PowerShell as Administrator):
 
 ```powershell
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope CurrentUser -Force
+```
+
+**3 — Run the setup script** (in the same PowerShell window, in the project folder):
+
+```powershell
+cd "C:\Path\to\uni-net"    # ← replace with your actual folder path
 .\setup.ps1
 ```
 
 This creates the `.venv`, installs all packages, generates training data, and trains the ML model.
 
-**3 — Activate and run:**
+**4 — Activate and run:**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
